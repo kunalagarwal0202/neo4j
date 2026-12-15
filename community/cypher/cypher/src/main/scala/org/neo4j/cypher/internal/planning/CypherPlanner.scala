@@ -545,7 +545,7 @@ final class TransformingPlanner private[planning] (
     sessionDatabase: DatabaseReference,
     cacheStrategy: CacheStrategy,
     maybeTraverseAccessSnapshot: Option[TraverseAccessSnapshot]
-  ): LogicalPlanResult = {
+  ): LogicalPlanResult = try {
     val transactionalContextWrapper = if (transactionalContext.databaseMode() == SHARDED)
       TransactionalContextWrapper.cachedSchemaWrapper(transactionalContext)
     else TransactionalContextWrapper(transactionalContext)
@@ -587,6 +587,8 @@ final class TransformingPlanner private[planning] (
       cacheStrategyAfterParsing,
       maybeTraverseAccessSnapshot
     )
+  } catch {
+    case error: StackOverflowError => throw CantCompileQueryException.queryTooComplex(error)
   }
 
   @throws[Neo4jException]
@@ -599,7 +601,7 @@ final class TransformingPlanner private[planning] (
     notificationLogger: InternalNotificationLogger,
     cacheStrategy: CacheStrategy,
     maybeTraverseAccessSnapshot: Option[TraverseAccessSnapshot]
-  ): LogicalPlanResult = {
+  ): LogicalPlanResult = try {
     val transactionalContextWrapper = TransactionalContextWrapper(transactionalContext)
     val cacheStrategyAfterParsing = cacheStrategy.updateFromAst(fullyParsedQuery.state.statement())
     doPlan(
@@ -614,6 +616,8 @@ final class TransformingPlanner private[planning] (
       cacheStrategyAfterParsing,
       maybeTraverseAccessSnapshot
     )
+  } catch {
+    case error: StackOverflowError => throw CantCompileQueryException.queryTooComplex(error)
   }
 
   private def doPlan(
