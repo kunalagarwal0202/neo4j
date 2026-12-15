@@ -47,6 +47,13 @@ public class CantCompileQueryException extends Neo4jException {
         return new CantCompileQueryException(gql, message, cause);
     }
 
+    public static CantCompileQueryException queryTooComplex(StackOverflowError cause) {
+        return internalError(
+                "Query compilation failed",
+                "The query is too complex to compile. Consider simplifying the query.",
+                cause);
+    }
+
     public static CantCompileQueryException unsupportedRuntimeInCommunityEdition(String runtime) {
         var gql = ErrorGqlStatusObjectImplementation.from(GqlStatusInfoCodes.STATUS_22000)
                 .withCause(ErrorGqlStatusObjectImplementation.from(GqlStatusInfoCodes.STATUS_51N27)
