@@ -48,6 +48,7 @@ import org.neo4j.cypher.internal.util.AnonymousVariableNameGenerator
 import org.neo4j.cypher.internal.util.CancellationChecker
 import org.neo4j.cypher.internal.util.InputPosition
 import org.neo4j.cypher.internal.util.ObfuscationMetadata
+import org.neo4j.exceptions.CantCompileQueryException
 import org.neo4j.kernel.database.DatabaseReference
 import org.neo4j.values.virtual.MapValue
 
@@ -73,7 +74,7 @@ class CypherParsing(
     sessionDatabase: DatabaseReference,
     isScopeQuery: Boolean,
     shadowedFunctions: Set[String]
-  ): BaseState = {
+  ): BaseState = try {
     val (startState, context, parsingConfig) = prepareParsingContext(
       queryText,
       rawQueryText,
@@ -91,6 +92,8 @@ class CypherParsing(
     )
     CompilationPhases.parsing(parsingConfig, parameters = params)
       .transform(startState, context)
+  } catch {
+    case error: StackOverflowError => throw CantCompileQueryException.queryTooComplex(error)
   }
 
   /**
@@ -112,7 +115,7 @@ class CypherParsing(
     sessionDatabase: DatabaseReference,
     isScopeQuery: Boolean,
     shadowedFunctions: Set[String]
-  ): (BaseState, BaseContext, ParsingConfig) = {
+  ): (BaseState, BaseContext, ParsingConfig) = try {
     val (startState, context, parsingConfig) = prepareParsingContext(
       queryText,
       rawQueryText,
@@ -131,6 +134,8 @@ class CypherParsing(
     val preState = CompilationPhases.parsingPre(parsingConfig)
       .transform(startState, context)
     (preState, context, parsingConfig)
+  } catch {
+    case error: StackOverflowError => throw CantCompileQueryException.queryTooComplex(error)
   }
 
   /**
@@ -142,9 +147,12 @@ class CypherParsing(
     context: BaseContext,
     parsingConfig: ParsingConfig,
     params: MapValue
-  ): BaseState =
+  ): BaseState = try {
     CompilationPhases.parsingPost(parsingConfig, parameters = params)
       .transform(preState, context)
+  } catch {
+    case error: StackOverflowError => throw CantCompileQueryException.queryTooComplex(error)
+  }
 
   /**
    * Java-friendly variant of [[parseQuery]] that invokes `onObfuscatorReady` with the collected
